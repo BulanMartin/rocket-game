@@ -24,42 +24,11 @@
             box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
             border: 2px solid #333;
             max-width: 100%;
-            max-height: 70vh;
+            max-height: 80vh; /* Made slightly taller since buttons are gone */
         }
         #instructions {
             text-align: center;
-            margin-bottom: 10px;
-        }
-        /* Mobile Controls Styling */
-        #touchControls {
-            display: flex;
-            justify-content: space-between;
-            width: 380px;
-            max-width: 90%;
-            margin-top: 20px;
-        }
-        .btn {
-            background-color: #333;
-            color: white;
-            border: 2px solid #00ffff;
-            border-radius: 10px;
-            padding: 20px;
-            font-size: 24px;
-            user-select: none;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-        .btn:active {
-            background-color: #00ffff;
-            color: black;
-        }
-        #shootBtn {
-            border-color: #ffff00;
-            flex-grow: 1;
-            margin: 0 20px;
-        }
-        #shootBtn:active {
-            background-color: #ffff00;
+            margin-bottom: 15px;
         }
     </style>
 </head>
@@ -67,16 +36,10 @@
 
     <div id="instructions">
         <h2>Rocket Defender</h2>
-        <p>Arrows/Space on PC | Buttons on Mobile</p>
+        <p><b>PC:</b> Arrows to move, Space to shoot<br><b>Mobile:</b> Drag finger on screen to move & shoot!</p>
     </div>
 
-    <canvas id="gameCanvas" width="400" height="500"></canvas>
-
-    <div id="touchControls">
-        <button class="btn" id="leftBtn">◀</button>
-        <button class="btn" id="shootBtn">FIRE</button>
-        <button class="btn" id="rightBtn">▶</button>
-    </div>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
 
     <script>
         const canvas = document.getElementById("gameCanvas");
@@ -127,34 +90,44 @@
             if (e.key === " ") keys.Space = false; 
         });
 
-        // --- TOUCH CONTROLS (For iPhone/Mobile) ---
-        const leftBtn = document.getElementById("leftBtn");
-        const rightBtn = document.getElementById("rightBtn");
-        const shootBtn = document.getElementById("shootBtn");
 
-        // Helper function for touch events
-        function addTouchControl(element, keyName) {
-            element.addEventListener("touchstart", (e) => {
-                e.preventDefault(); // Stop double-firing
-                keys[keyName] = true;
-            }, {passive: false});
+        // --- TOUCHSCREEN CONTROLS (For Mobile) ---
+        
+        // Function to match rocket position to finger position
+        function movePlayerToTouch(e) {
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
             
-            element.addEventListener("touchend", (e) => {
-                e.preventDefault();
-                keys[keyName] = false;
-            }, {passive: false});
+            // Calculate where the touch is relative to the canvas size
+            const scaleX = canvas.width / rect.width;
+            let touchX = (touch.clientX - rect.left) * scaleX;
+            
+            // Center the rocket on the finger
+            player.x = touchX - player.width / 2;
+
+            // Keep the rocket inside the screen bounds
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
         }
 
-        addTouchControl(leftBtn, "ArrowLeft");
-        addTouchControl(rightBtn, "ArrowRight");
-        addTouchControl(shootBtn, "Space");
-
-        // Tap canvas to restart if game is over
         canvas.addEventListener("touchstart", (e) => {
+            e.preventDefault(); // Stop screen from scrolling
             if (gameOver) {
-                e.preventDefault();
                 resetGame();
+                return;
             }
+            keys.Space = true; // Auto-fire when touching the screen
+            movePlayerToTouch(e);
+        }, {passive: false});
+
+        canvas.addEventListener("touchmove", (e) => {
+            e.preventDefault();
+            movePlayerToTouch(e); // Update position as finger drags
+        }, {passive: false});
+
+        canvas.addEventListener("touchend", (e) => {
+            e.preventDefault();
+            keys.Space = false; // Stop firing when finger is lifted
         }, {passive: false});
 
 
@@ -193,7 +166,7 @@
                 return;
             }
 
-            // Move Player
+            // Move Player (Keyboard only, touch is handled in events)
             if ((keys.ArrowLeft || keys.a) && player.x > 0) {
                 player.x -= player.speed;
             }
@@ -252,8 +225,8 @@
             ctx.lineTo(player.x, player.y + player.height); 
             ctx.fill();
             
-            // Engine flame
-            if (keys.ArrowLeft || keys.ArrowRight || keys.a || keys.d) {
+            // Engine flame (Always on during touch, or when pressing keys)
+            if (keys.ArrowLeft || keys.ArrowRight || keys.a || keys.d || keys.Space) {
                 ctx.fillStyle = "orange";
                 ctx.beginPath();
                 ctx.moveTo(player.x + 5, player.y + player.height);
@@ -284,7 +257,6 @@
             ctx.font = "20px Arial";
             ctx.fillText("Final Score: " + score, canvas.width / 2, canvas.height / 2 + 40);
             
-            // Updated instructions for mobile/PC
             ctx.font = "16px Arial";
             ctx.fillText("Tap Screen or Press ENTER to Restart", canvas.width / 2, canvas.height / 2 + 80);
             ctx.textAlign = "left"; 
